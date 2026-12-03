@@ -1,12 +1,14 @@
-# magpie-codearts-ua
+# magpie-codearts
 
-华为云 **CodeArts（码道）** 与 **OfficeAce（AgentArts）** 的 magpie / OpenCode 供应商插件。
+华为云 **CodeArts（码道）** 的 magpie / OpenCode 供应商插件：OAuth 登录、实时模型、额度窗口、每日签到。
 
-这个分支只做一件事：**把出站请求的 User-Agent 换成扩展自己的**，绕开华为 WAF 对 magpie User-Agent 的 403。
+这个分支在上游 `0.3.31` 的基础上加了一件事：**把出站请求的 User-Agent 换成扩展自己的**，绕开华为 WAF 对 magpie User-Agent 的 403。
+
+> 只注册 `codearts` 一个 provider。OfficeAce 请用 [magpie-officeace](https://github.com/Johorion/magpie-officeace)，两个包可以同时安装。
 
 ---
 
-## 为什么需要这个分支
+## 为什么要这个分支
 
 2026-12-03 起，华为云 WAF 在边缘按 User-Agent 拦请求。同一份凭据、同一个模型：
 
@@ -16,11 +18,11 @@
 | `codearts-agent/5.2.0` | `200` |
 | 浏览器 UA | `200` |
 
-所以不是凭据问题、不是模型问题、不是配额问题 —— 只有 UA 这一个变量。
+不是凭据问题、不是模型问题、不是配额问题 —— 只有 UA 这一个变量。
 
 ## 改了什么
 
-`index.mjs` 三处，共约 20 行：
+`index.mjs` 三处，约 20 行：
 
 1. **新增 UA 常量**
 
@@ -40,7 +42,7 @@ baseHeaders.set(USER_AGENT_HEADER, UPSTREAM_USER_AGENT)
 
 放在 `signedFetch` 里、HMAC 签名之前，保证签名覆盖的是真正发出去的 UA。
 
-3. **两个 provider 的 fetcher 统一包装**
+3. **fetcher 统一包装**
 
 ```js
 const fetcher = (input, init = {}) => {
@@ -51,17 +53,18 @@ const fetcher = (input, init = {}) => {
 ```
 
 STS 换票、签到、模型列表这些出站请求也一并带上正确 UA，不只模型那一条。
-OfficeAce 走 `api.modelarts-maas.com`，同一套 WAF，所以也一起包。
 
 ## 安装
 
 ```bash
-magpie plugin add github:Johorion/magpie-codearts-ua
+magpie plugin add github:Johorion/magpie-codearts
 ```
 
 然后按提示登录华为云账号（OAuth）。
 
 ## 验证
+
+列模型：
 
 ```bash
 curl -s http://127.0.0.1:3425/v1/models \
@@ -77,13 +80,13 @@ curl -s http://127.0.0.1:3425/v1/chat/completions \
   -d '{"model":"codearts/glm-5.3-flash","messages":[{"role":"user","content":"只回复两个字：正常"}],"max_tokens":50}'
 ```
 
-预期 `200`，内容为模型回复。改动前同样的请求是 `403`。
+预期 `200`。改动前同样的请求是 `403`。
 
 ## 注意
 
-- **refresh token 会过期。** 如果日志出现 `STS5.1806 invalid refresh token: 'refresh code has expired'`，说明要重新登录一次，与 UA 无关。
+- **refresh token 会过期。** 日志出现 `STS5.1806 invalid refresh token: 'refresh code has expired'` 说明要重新登录一次，与 UA 无关。
 - 本仓库是 **非官方** 分支，与华为云无关。
-- 与上游同名插件不要同时安装，两者的 provider id 都是 `codearts`。
+- 与上游 `@magpie-community/opencode-codearts-auth` 不要同时安装，两者 provider id 都是 `codearts`。
 
 ## 上游与许可
 
